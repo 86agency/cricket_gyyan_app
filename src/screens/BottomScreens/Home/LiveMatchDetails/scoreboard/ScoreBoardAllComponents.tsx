@@ -36,6 +36,8 @@ import {
   getScoreBreakupRows,
   getTeamLabelForInnings,
   inningHasScorecardContent,
+  sortBattingRowsByOrder,
+  sortMobileRowsByOrder,
   matchDetailBattingToMobileRow,
   matchDetailFallRowsToFowTable,
   type MatchDetailFallEntry,
@@ -143,6 +145,10 @@ export const ScoreBoardAllComponents = ({
       matchKey ? s.socketScore.currentScoreCardData[matchKey] : undefined,
   );
 
+  console.log('ScoreBoardAllComponents - matchKey:', scoreCardFromSocket);
+  console.log('ScoreBoardAllComponents:', scoreboardData);
+  
+
 
       
   /** Prefer Redux socket/live updates; fall back to REST prop from parent. */
@@ -247,12 +253,20 @@ export const ScoreBoardAllComponents = ({
 
     const L1 = chrono.firstLetter;
     const L2 = chrono.secondLetter;
+    const order1 = (chrono.first as Record<string, unknown>)?.batting_order as string[] | undefined;
+    const order2 = (chrono.second as Record<string, unknown>)?.batting_order as string[] | undefined;
     return {
-      firstBattingMobileMd: getData(L1).map((row, i) =>
-        matchDetailBattingToMobileRow(row, i),
+      firstBattingMobileMd: sortMobileRowsByOrder(
+        getData(L1).map((row, i) =>
+          matchDetailBattingToMobileRow(row, i),
+        ),
+        order1,
       ),
-      secondBattingMobileMd: getData(L2).map((row, i) =>
-        matchDetailBattingToMobileRow(row, i),
+      secondBattingMobileMd: sortMobileRowsByOrder(
+        getData(L2).map((row, i) =>
+          matchDetailBattingToMobileRow(row, i),
+        ),
+        order2,
       ),
       firstFallMd: getFall(L1),
       secondFallMd: getFall(L2),
@@ -268,22 +282,26 @@ export const ScoreBoardAllComponents = ({
 
   const firstBattingRows = useMemo(() => {
     if (!chrono) return [];
-    return getBattingRowsForInnings(
+    const rows = getBattingRowsForInnings(
       chrono.first,
       scoreboardRaw,
       mergedScoreboardData,
       chrono.firstLetter,
     );
+    const order = (chrono.first as Record<string, unknown>)?.batting_order as string[] | undefined;
+    return sortBattingRowsByOrder(rows, order);
   }, [chrono, scoreboardRaw, mergedScoreboardData]);
 
   const secondBattingRows = useMemo(() => {
     if (!chrono) return [];
-    return getBattingRowsForInnings(
+    const rows = getBattingRowsForInnings(
       chrono.second,
       scoreboardRaw,
       mergedScoreboardData,
       chrono.secondLetter,
     );
+    const order = (chrono.second as Record<string, unknown>)?.batting_order as string[] | undefined;
+    return sortBattingRowsByOrder(rows, order);
   }, [chrono, scoreboardRaw, mergedScoreboardData]);
 
   const firstBattingMobile = useMemo(

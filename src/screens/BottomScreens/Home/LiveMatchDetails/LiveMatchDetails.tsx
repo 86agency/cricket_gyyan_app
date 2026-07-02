@@ -1698,6 +1698,7 @@ const LiveMatchDetails = () => {
   );
 
   const matchNotStarted = match ? isMatchNotYetPlayed(match) : false;
+  console.log("======",match)
 
   const [activeTab, setActiveTab] = useState<DetailsTab>(() =>
     isValidInitialTab(route.params?.initialTab)

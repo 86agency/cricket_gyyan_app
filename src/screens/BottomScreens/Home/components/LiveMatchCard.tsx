@@ -79,6 +79,7 @@ export type LiveMatch = {
   matchFormat?: string;
   play?: Record<string, unknown>; 
   play_status: string;
+  playStatus: string;
 };
 
 type Props = {
@@ -344,7 +345,7 @@ const LiveMatchCard = ({ item, visualVariant = "default" }: Props) => {
   const scheduleMode = isShowingScheduleInsteadOfScores(item);
   const dark = visualVariant === "homeDark";
   const venueLine = useMemo(() => String(item.venue ?? "").trim(), [item.venue]);
-
+console.log('LiveMatchCard - item:', item);
   // Check if Team B is batting first
   const isTeamBBattingFirst = item?.play?.first_batting === "b";
 

@@ -115,6 +115,17 @@ export function getRightColumnText(
     scoreB = scoreB.split(' / in ')[0].trim();
   }
 
+  // FOR NON-TEST MATCHES: Replace "in" with "-" in score display
+  if (!item.matchFormat?.toLowerCase().includes('test')) {
+    // Check if score contains " in " and replace with " - "
+    if (scoreA && scoreA.includes(' in ')) {
+      scoreA = scoreA.replace(' in ', ' - ');
+    }
+    if (scoreB && scoreB.includes(' in ')) {
+      scoreB = scoreB.replace(' in ', ' - ');
+    }
+  }
+
   const api = (item.apiStatus ?? '').toLowerCase();
 
   if (item.live) {
@@ -187,6 +198,8 @@ export function isShowingScheduleInsteadOfScores(item: LiveMatch): boolean {
  * falls back to "no scores yet" when both team scores are placeholders.
  */
 export function isMatchNotYetPlayed(item: LiveMatch): boolean {
+  console.log('isMatchNotYetPlayed - item:', item);
+  
   if (item.live) return false;
   if (item.resultMsg?.trim()) return false;
   const api = (item.apiStatus ?? "").toLowerCase();

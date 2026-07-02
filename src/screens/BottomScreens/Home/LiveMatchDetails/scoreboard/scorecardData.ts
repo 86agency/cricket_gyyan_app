@@ -503,6 +503,58 @@ export function getDidNotBatLabels(
   }));
 }
 
+function orderIndexFrom(
+  ids: string[],
+): (key: string) => number | undefined {
+  const orderIndex = new Map<string, number>();
+  ids.forEach((id, idx) => {
+    orderIndex.set(id.trim().toLowerCase(), idx);
+  });
+  return (key: string): number | undefined => {
+    const k = key.trim().toLowerCase();
+    let idx = orderIndex.get(k);
+    if (idx !== undefined) return idx;
+    for (const [orderKey, oi] of orderIndex) {
+      if (orderKey.includes(k) || k.includes(orderKey)) {
+        return oi;
+      }
+    }
+    return undefined;
+  };
+}
+
+export function sortBattingRowsByOrder(
+  rows: BattingRow[],
+  battingOrder: string[] | undefined,
+): BattingRow[] {
+  if (!battingOrder?.length || !rows.length) return rows;
+  const rank = orderIndexFrom(battingOrder);
+  return [...rows].sort((a, b) => {
+    const aIdx = rank(a.id);
+    const bIdx = rank(b.id);
+    if (aIdx !== undefined && bIdx !== undefined) return aIdx - bIdx;
+    if (aIdx !== undefined) return -1;
+    if (bIdx !== undefined) return 1;
+    return 0;
+  });
+}
+
+export function sortMobileRowsByOrder(
+  rows: Record<string, string>[],
+  battingOrder: string[] | undefined,
+): Record<string, string>[] {
+  if (!battingOrder?.length || !rows.length) return rows;
+  const rank = orderIndexFrom(battingOrder);
+  return [...rows].sort((a, b) => {
+    const aIdx = rank(a.id ?? "");
+    const bIdx = rank(b.id ?? "");
+    if (aIdx !== undefined && bIdx !== undefined) return aIdx - bIdx;
+    if (aIdx !== undefined) return -1;
+    if (bIdx !== undefined) return 1;
+    return 0;
+  });
+}
+
 export function getFallOfWicketsRows(inn: InningsType | undefined): FallOfWicketRow[] {
   return fallOfWicketsFromInningsBlob(inn);
 }
