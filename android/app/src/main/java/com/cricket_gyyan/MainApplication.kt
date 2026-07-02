@@ -1,4 +1,4 @@
-package com.cricket_gyyan
+package com.cricketgyan.agency86
 
 import android.app.Application
 import com.facebook.react.PackageList
