@@ -77,7 +77,7 @@ export type LiveMatch = {
   matchFinished?: boolean;
   /** e.g. `t20`, `odi`, `test` — shown uppercase before match title on list cards. */
   matchFormat?: string;
-  play?: Record<string, unknown>; 
+  play?: Record<string, unknown>;
   play_status: string;
   playStatus: string;
 };
@@ -92,11 +92,12 @@ const styles = StyleSheet.create({
   card: {
     width: 280,
     backgroundColor: Colors.white,
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 14,
+    padding: 14,
     marginRight: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+    borderLeftWidth: 3,
     shadowColor: Colors.black,
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -107,11 +108,25 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.homeLiveCard,
     borderColor: Colors.homeLiveCardBorder,
     borderRadius: 16,
+    borderLeftWidth: 3,
     shadowOpacity: 0,
     shadowRadius: 0,
     shadowOffset: { width: 0, height: 0 },
     elevation: 0,
   },
+  // Left accent strip color per status — kept in sync with the badge colors
+  // and with the same live / upcoming / completed logic used to filter tabs.
+  cardAccentLive: {
+    borderLeftColor: Colors.trendingRed,
+  },
+  cardAccentUpcoming: {
+    borderLeftColor: Colors.featuredBadge,
+  },
+  cardAccentCompleted: {
+    borderLeftColor: Colors.homeLiveAccent,
+  },
+
+  /* ---------- Top row ---------- */
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -144,7 +159,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 0,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 3,
     gap: 4,
   },
@@ -160,34 +175,59 @@ const styles = StyleSheet.create({
     color: Colors.white,
     letterSpacing: 0.35,
   },
-  matchInfo: {
-    flex: 1,
-    marginLeft: 8,
-    fontSize: 11,
-    color: Colors.textMuted,
-    textAlign: "right",
-  },
-  matchInfoHome: {
-    color: Colors.textLight,
-  },
   completedLabel: {
     fontSize: 11,
     fontWeight: "800",
     color: Colors.homeLiveAccent,
     letterSpacing: 0.3,
   },
+  upcomingPillWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  upcomingLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: Colors.featuredBadge,
+    letterSpacing: 0.3,
+  },
+  /** Match format badge, e.g. "2ND TEST" — replaces plain floating text */
+  matchLabelBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: Colors.background2 ?? "rgba(0,0,0,0.05)",
+    maxWidth: 150,
+  },
+  matchLabelBadgeHome: {
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  matchInfo: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: Colors.textMuted,
+    textAlign: "right",
+    letterSpacing: 0.2,
+  },
+  matchInfoHome: {
+    color: Colors.textLight,
+  },
+
+  /* ---------- Scores ---------- */
   scoreBlock: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   teamRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 6,
+    marginBottom: 5,
   },
   miniFlag: {
     width: 22,
     height: 22,
     marginRight: 8,
+    borderRadius: 4,
   },
   teamName: {
     flex: 1,
@@ -220,9 +260,10 @@ const styles = StyleSheet.create({
   scoreSpacer: {
     minWidth: 52,
   },
+
+  /* ---------- Status / note footer ---------- */
   statusWrap: {
-    marginBottom: 12,
-    minHeight: 32,
+    marginBottom: 8,
   },
   status: {
     fontSize: 12,
@@ -241,53 +282,60 @@ const styles = StyleSheet.create({
     color: Colors.featuredBadge,
     fontWeight: "700",
   },
+
+  /* ---------- Bottom bar: venue + actions in ONE row ---------- */
   divider: {
     height: 1,
     backgroundColor: Colors.border,
+    marginBottom: 8,
   },
   dividerHome: {
     backgroundColor: "rgba(255,255,255,0.08)",
   },
-  venueRow: {
+  bottomBar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 8,
-    marginBottom: 6,
-    minHeight: 18,
+  },
+  venueChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 0,
   },
   venueText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: "600",
     color: Colors.textMuted,
-    lineHeight: 16,
   },
   venueTextHome: {
     color: Colors.textLight,
   },
-  btnRow: {
+  actionsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: 1,
+    gap: 6,
   },
-  scheduleBtnLeft: {
-    marginRight: 8,
-  },
-  scheduleBtn: {
-    flex: 1,
-    paddingVertical:5,
+  actionBtn: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: Colors.background2 ?? "rgba(31,111,74,0.08)",
   },
-  scheduleText: {
-    fontSize: 12,
+  actionBtnHome: {
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  actionText: {
+    fontSize: 11,
     fontWeight: "700",
     color: Colors.primary,
   },
-  scheduleTextHome: {
+  actionTextHome: {
     color: Colors.homeLiveAccent,
-    fontWeight: "800",
-    letterSpacing: 0.6,
   },
 });
 
@@ -345,7 +393,22 @@ const LiveMatchCard = ({ item, visualVariant = "default" }: Props) => {
   const scheduleMode = isShowingScheduleInsteadOfScores(item);
   const dark = visualVariant === "homeDark";
   const venueLine = useMemo(() => String(item.venue ?? "").trim(), [item.venue]);
-console.log('LiveMatchCard - item:', item);
+
+  // Same status logic used to build the Live / Upcoming / Completed tabs,
+  // kept here as the single source of truth for this card's accent + badge.
+  const matchStatus: "live" | "upcoming" | "completed" = item.live
+    ? "live"
+    : item.matchFinished
+    ? "completed"
+    : "upcoming";
+
+  const cardAccentStyle =
+    matchStatus === "live"
+      ? styles.cardAccentLive
+      : matchStatus === "completed"
+      ? styles.cardAccentCompleted
+      : styles.cardAccentUpcoming;
+
   // Check if Team B is batting first
   const isTeamBBattingFirst = item?.play?.first_batting === "b";
 
@@ -368,146 +431,89 @@ console.log('LiveMatchCard - item:', item);
 
   const matchLabel = `${item.cardSubtitle?.replace("Match", "").trim()} ${getMatchFormatLabel(
     item.matchFormat
-  )}`;
+  )}`.trim();
+
+  const teamRows = isTeamBBattingFirst
+    ? [
+        { team: item.teamB, right: rightB, key: "b" },
+        { team: item.teamA, right: rightA, key: "a" },
+      ]
+    : [
+        { team: item.teamA, right: rightA, key: "a" },
+        { team: item.teamB, right: rightB, key: "b" },
+      ];
 
   return (
     <Pressable
-      style={[styles.card, dark && styles.cardHomeDark]}
+      style={[styles.card, cardAccentStyle, dark && styles.cardHomeDark]}
       onPress={() =>
         navigation.navigate("LiveMatchDetails", {
           match: item,
         })
       }
     >
+      {/* Top row: live/completed status + format badge */}
       <View style={styles.topRow}>
         <View style={styles.liveHeaderLeft}>
-          {item.live ? (
+          {matchStatus === "live" ? (
             <LiveMatchLivePill />
-          ) : item.matchFinished ? (
+          ) : matchStatus === "completed" ? (
             <Text style={styles.completedLabel} numberOfLines={1}>
               Completed
             </Text>
-          ) : null}
+          ) : (
+            <View style={styles.upcomingPillWrap}>
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={12}
+                color={Colors.featuredBadge}
+              />
+              <Text style={styles.upcomingLabel} numberOfLines={1}>
+                Upcoming
+              </Text>
+            </View>
+          )}
         </View>
-        <Text style={[styles.matchInfo, dark && styles.matchInfoHome]} numberOfLines={1}>
-          {matchLabel}
-        </Text>
+        {matchLabel ? (
+          <View style={[styles.matchLabelBadge, dark && styles.matchLabelBadgeHome]}>
+            <Text style={[styles.matchInfo, dark && styles.matchInfoHome]} numberOfLines={1}>
+              {matchLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
+      {/* Scores */}
       <View style={styles.scoreBlock}>
-        {/* If Team B is batting first, show B first, then A */}
-        {isTeamBBattingFirst ? (
-          <>
-            {/* Team B (Batting First) */}
-            <View style={styles.teamRow}>
-              <TeamFlagImage
-                flagUri={item.teamB?.flagImage}
-                fallbackCode={item.teamB?.code}
-                style={styles.miniFlag}
-              />
-              <Text style={[styles.teamName, dark && styles.teamNameHome]} numberOfLines={1}>
-                {item.teamB?.name}
+        {teamRows.map(({ team, right, key }) => (
+          <View style={styles.teamRow} key={key}>
+            <TeamFlagImage
+              flagUri={team?.flagImage}
+              fallbackCode={team?.code}
+              style={styles.miniFlag}
+            />
+            <Text style={[styles.teamName, dark && styles.teamNameHome]} numberOfLines={1}>
+              {team?.name}
+            </Text>
+            {right ? (
+              <Text
+                style={[
+                  styles.score,
+                  dark && styles.scoreHome,
+                  scheduleMode && (dark ? styles.scoreScheduleHome : styles.scoreSchedule),
+                ]}
+                numberOfLines={2}
+              >
+                {right}
               </Text>
-              {rightB ? (
-                <Text
-                  style={[
-                    styles.score,
-                    dark && styles.scoreHome,
-                    scheduleMode && (dark ? styles.scoreScheduleHome : styles.scoreSchedule),
-                  ]}
-                  numberOfLines={2}
-                >
-                  {rightB}
-                </Text>
-              ) : (
-                <View style={styles.scoreSpacer} />
-              )}
-            </View>
-
-            {/* Team A (Bowling) */}
-            <View style={styles.teamRow}>
-              <TeamFlagImage
-                flagUri={item.teamA?.flagImage}
-                fallbackCode={item.teamA?.code}
-                style={styles.miniFlag}
-              />
-              <Text style={[styles.teamName, dark && styles.teamNameHome]} numberOfLines={1}>
-                {item.teamA?.name}
-              </Text>
-              {rightA ? (
-                <Text
-                  style={[
-                    styles.score,
-                    dark && styles.scoreHome,
-                    scheduleMode && (dark ? styles.scoreScheduleHome : styles.scoreSchedule),
-                  ]}
-                  numberOfLines={2}
-                >
-                  {rightA}
-                </Text>
-              ) : (
-                <View style={styles.scoreSpacer} />
-              )}
-            </View>
-          </>
-        ) : (
-          <>
-            {/* Team A (Batting First - Default) */}
-            <View style={styles.teamRow}>
-              <TeamFlagImage
-                flagUri={item.teamA?.flagImage}
-                fallbackCode={item.teamA?.code}
-                style={styles.miniFlag}
-              />
-              <Text style={[styles.teamName, dark && styles.teamNameHome]} numberOfLines={1}>
-                {item.teamA?.name}
-              </Text>
-              {rightA ? (
-                <Text
-                  style={[
-                    styles.score,
-                    dark && styles.scoreHome,
-                    scheduleMode && (dark ? styles.scoreScheduleHome : styles.scoreSchedule),
-                  ]}
-                  numberOfLines={2}
-                >
-                  {rightA}
-                </Text>
-              ) : (
-                <View style={styles.scoreSpacer} />
-              )}
-            </View>
-
-            {/* Team B (Bowling) */}
-            <View style={styles.teamRow}>
-              <TeamFlagImage
-                flagUri={item.teamB?.flagImage}
-                fallbackCode={item.teamB?.code}
-                style={styles.miniFlag}
-              />
-              <Text style={[styles.teamName, dark && styles.teamNameHome]} numberOfLines={1}>
-                {item.teamB?.name}
-              </Text>
-              {rightB ? (
-                <Text
-                  style={[
-                    styles.score,
-                    dark && styles.scoreHome,
-                    scheduleMode && (dark ? styles.scoreScheduleHome : styles.scoreSchedule),
-                  ]}
-                  numberOfLines={2}
-                >
-                  {rightB}
-                </Text>
-              ) : (
-                <View style={styles.scoreSpacer} />
-              )}
-            </View>
-          </>
-        )}
+            ) : (
+              <View style={styles.scoreSpacer} />
+            )}
+          </View>
+        ))}
       </View>
 
-      {/* Footer note */}
+      {/* Footer note (e.g. "Day 4: Stumps - SL lead by 142 runs") */}
       {noteFooter.text ? (
         <View style={styles.statusWrap}>
           <Text
@@ -526,43 +532,58 @@ console.log('LiveMatchCard - item:', item);
 
       <View style={[styles.divider, dark && styles.dividerHome]} />
 
-      {venueLine ? (
-        <View style={styles.venueRow}>
-          <MaterialCommunityIcons
-            name="map-marker-outline"
-            size={14}
-            color={dark ? Colors.textLight : Colors.textMuted}
-          />
-          <Text
-            style={[styles.venueText, dark && styles.venueTextHome]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {venueLine}
-          </Text>
-        </View>
-      ) : null}
+      {/* Single compact bottom bar: venue (left, truncates) + action chips (right) */}
+      <View style={styles.bottomBar}>
+        {venueLine ? (
+          <View style={styles.venueChip}>
+            <MaterialCommunityIcons
+              name="map-marker-outline"
+              size={13}
+              color={dark ? Colors.textLight : Colors.textMuted}
+            />
+            <Text
+              style={[styles.venueText, dark && styles.venueTextHome]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {venueLine}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
 
-      <View style={styles.btnRow}>
-        <TouchableOpacity
-          style={[styles.scheduleBtn, styles.scheduleBtnLeft]}
-          onPress={() => navigation.navigate("MatchSchedule")}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.scheduleText, dark && styles.scheduleTextHome]}>Schedule</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.scheduleBtn}
-          onPress={() =>
-            navigation.navigate("LiveMatchDetails", {
-              match: item,
-              initialTab: "pointsTable",
-            })
-          }
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.scheduleText, dark && styles.scheduleTextHome]}>Table</Text>
-        </TouchableOpacity>
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={[styles.actionBtn, dark && styles.actionBtnHome]}
+            onPress={() => navigation.navigate("MatchSchedule")}
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons
+              name="calendar-blank-outline"
+              size={12}
+              color={dark ? Colors.homeLiveAccent : Colors.primary}
+            />
+            <Text style={[styles.actionText, dark && styles.actionTextHome]}>Schedule</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionBtn, dark && styles.actionBtnHome]}
+            onPress={() =>
+              navigation.navigate("LiveMatchDetails", {
+                match: item,
+                initialTab: "pointsTable",
+              })
+            }
+            activeOpacity={0.7}
+          >
+            <MaterialCommunityIcons
+              name="table-large"
+              size={12}
+              color={dark ? Colors.homeLiveAccent : Colors.primary}
+            />
+            <Text style={[styles.actionText, dark && styles.actionTextHome]}>Table</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </Pressable>
   );

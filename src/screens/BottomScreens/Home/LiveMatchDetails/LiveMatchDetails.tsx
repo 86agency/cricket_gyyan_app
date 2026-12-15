@@ -1192,10 +1192,10 @@ const styles = StyleSheet.create({
   },
   commentaryList: {
     paddingHorizontal: 12,
-    paddingTop: 4,
-    paddingBottom: 10,
-    gap: 8,
+  paddingTop: 4,
+  paddingBottom: 10,
   },
+  
   commentaryListEmpty: {
     flexGrow: 1,
     justifyContent: "flex-start",
@@ -1209,50 +1209,92 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 16,
   },
-  commentaryRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
+ commentaryRow: {
+  flexDirection: "row",
+  alignItems: "flex-start",
+  gap: 10,
+  marginBottom: 14,
+},
   commentaryLeftCol: {
-    width: 44,
-    alignItems: "center",
-  },
+  width: 46,
+  alignItems: "center",
+  position: "relative",
+},
+commentaryTimelineLine: {
+  position: "absolute",
+  top: 0,
+  bottom: -14, // reaches into the next row's marginBottom
+  left: "50%",
+  marginLeft: -1,
+  width: 2,
+  backgroundColor: "#E5E7EB",
+  zIndex: 0,
+},
   overLabelSmall: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#94A3B8",
-    marginBottom: 6,
+   fontSize: 10,
+  fontWeight: "800",
+  color: "#64748B",
+  marginBottom: 6,
+  backgroundColor: "#F1F5F9",
+  paddingHorizontal: 6,
+  paddingVertical: 2,
+  borderRadius: 6,
+  overflow: "hidden",
+  zIndex: 1,
   },
   outcomeBadge: {
-    width: 40,
-    minHeight: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 4,
-    paddingVertical: 4,
+    width: 38,
+  height: 38,
+  borderRadius: 19,
+  alignItems: "center",
+  justifyContent: "center",
+  paddingHorizontal: 2,
+  borderWidth: 3,
+  borderColor: "#ffffff",
+  zIndex: 1,
+  shadowColor: "#000",
+  shadowOpacity: 0.08,
+  shadowRadius: 3,
+  shadowOffset: { width: 0, height: 1 },
+  elevation: 2,
   },
   outcomeBadgeText: {
-    fontSize: 11,
-    fontWeight: "900",
-    textAlign: "center",
+     fontSize: 13,
+  fontWeight: "900",
+  textAlign: "center",
   },
   ballCard: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: "#fff",
+  borderWidth: 1,
+  borderColor: "#EEF1F5",
+  borderLeftWidth: 3,
+  borderLeftColor: "#E5E7EB",
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  paddingVertical: 10,
+  backgroundColor: "#fff",
   },
+  ballCardHighlightFour: {
+  backgroundColor: "rgba(37,99,235,0.05)",
+  borderLeftColor: "#2563EB",
+  borderColor: "rgba(37,99,235,0.12)",
+},
+ballCardHighlightSix: {
+  backgroundColor: "rgba(124,58,237,0.06)",
+  borderLeftColor: "#7C3AED",
+  borderColor: "rgba(124,58,237,0.14)",
+},
+ballCardHighlightWicket: {
+  backgroundColor: "rgba(239,68,68,0.06)",
+  borderLeftColor: "#EF4444",
+  borderColor: "rgba(239,68,68,0.14)",
+},
   commentaryHeadline: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: Colors.text,
-    marginBottom: 6,
-    lineHeight: 20,
+   fontSize: 14,
+  fontWeight: "800",
+  color: Colors.text,
+  marginBottom: 4,
+  lineHeight: 20,
   },
   commentaryRunTag: {
     fontSize: 14,
@@ -1260,9 +1302,10 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   commentaryText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#475467",
+   fontSize: 13,
+  lineHeight: 19,
+  color: "#475467",
+  marginTop: 2,
   },
   overTimelineWrap: {
     flex: 1,
@@ -2654,47 +2697,67 @@ const headerTeamBScoreLine = useMemo(() => {
     squadTeamB,
   ]);
 
-  const renderCommentaryItem: ListRenderItem<CommentaryItem> = useCallback(
-    ({ item }) => {
-      const { headline, body, showRunSummary } = getCommentaryDisplayParts(item);
-      const badge = outcomeBadgeColors(item.type);
-      const label = commentaryTypeToShortLabel(item.type);
-      const fallbackBody =
-        !headline && !body ? stripHtmlForCommentary(item.text) : "";
-      return (
-        <View style={styles.commentaryRow}>
-          <View style={styles.commentaryLeftCol}>
-            <Text style={styles.overLabelSmall}>{item.over}</Text>
-            <View style={[styles.outcomeBadge, { backgroundColor: badge.bg }]}>
-              <Text style={[styles.outcomeBadgeText, { color: badge.fg }]}>
-                {label}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.ballCard}>
-            {headline ? (
-              <Text style={styles.commentaryHeadline} numberOfLines={3}>
-                {headline}
-                {showRunSummary ? (
-                  <Text style={styles.commentaryRunTag}>
-                    {" "}
-                    {item.runSummary}
-                  </Text>
-                ) : null}
-              </Text>
-            ) : null}
-            {body ? (
-              <Text style={styles.commentaryText}>{body}</Text>
-            ) : fallbackBody ? (
-              <Text style={styles.commentaryText}>{fallbackBody}</Text>
-            ) : null}
+  function commentaryHighlightStyle(t: CommentaryType) {
+  switch (t) {
+    case "four":
+      return styles.ballCardHighlightFour;
+    case "six":
+      return styles.ballCardHighlightSix;
+    case "wicket":
+      return styles.ballCardHighlightWicket;
+    default:
+      return null;
+  }
+}
+
+ const renderCommentaryItem: ListRenderItem<CommentaryItem> = useCallback(
+  ({ item }) => {
+    const { headline, body, showRunSummary } = getCommentaryDisplayParts(item);
+    const badge = outcomeBadgeColors(item.type);
+    const label = commentaryTypeToShortLabel(item.type);
+    const fallbackBody =
+      !headline && !body ? stripHtmlForCommentary(item.text) : "";
+    const highlightStyle = commentaryHighlightStyle(item.type);
+    const isBigMoment = Boolean(highlightStyle);
+ 
+    return (
+      <View style={styles.commentaryRow}>
+        <View style={styles.commentaryLeftCol}>
+          {/* Continuous timeline line running behind every badge */}
+          <View style={styles.commentaryTimelineLine} pointerEvents="none" />
+          <Text style={styles.overLabelSmall}>{item.over}</Text>
+          <View style={[styles.outcomeBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.outcomeBadgeText, { color: badge.fg }]}>
+              {label}
+            </Text>
           </View>
         </View>
-      );
-    },
-    [],
-  );
-
+        <View style={[styles.ballCard, highlightStyle]}>
+          {headline ? (
+            <Text
+              style={[
+                styles.commentaryHeadline,
+                isBigMoment && styles.commentaryHeadlineHighlight,
+              ]}
+              numberOfLines={3}
+            >
+              {headline}
+              {showRunSummary ? (
+                <Text style={styles.commentaryRunTag}> {item.runSummary}</Text>
+              ) : null}
+            </Text>
+          ) : null}
+          {body ? (
+            <Text style={styles.commentaryText}>{body}</Text>
+          ) : fallbackBody ? (
+            <Text style={styles.commentaryText}>{fallbackBody}</Text>
+          ) : null}
+        </View>
+      </View>
+    );
+  },
+  [],
+);
   const overTimelineRows = useMemo((): OverTimelineRow[] => {
     if (!commentaryItemsForList.length) return [];
     const grouped = new Map<
@@ -3289,6 +3352,12 @@ const headerTeamBScoreLine = useMemo(() => {
 
   const isTestMatch = match?.matchFormat?.toLowerCase().includes("test");
 
+  // console.log("one of the match details", match?.play?.first_batting);
+
+    const isTeamBBattingFirst = match?.play?.first_batting === "b";
+    console.log("isTeamBBattingFirst", match?.play);
+
+
   return (
     <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
       {loadingInitial ? (
@@ -3341,107 +3410,215 @@ const headerTeamBScoreLine = useMemo(() => {
             </View>
             <View style={styles.liveTeamsAndPitch}>
               <View style={styles.liveMainRow}>
-                <View style={[styles.liveTeamSide, styles.liveTeamSideLeft]}>
-                  <View style={styles.liveTeamTopRow}>
-                    <TeamFlagImage
-                      flagUri={match.teamA.flagImage}
-                      fallbackCode={match.teamA.code}
-                      style={styles.liveTeamFlag}
-                    />
-                    <Text style={styles.liveTeamShort} numberOfLines={1}>
-                      {match.teamA.short}
-                    </Text>
-                  </View>
-                  <View style={styles.liveScoreRow}>
-                    <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
-                      {liveHeaderSplitA.core}
-                    </Text>
-                    {liveHeaderSplitA.overs ? (
-                      <Text style={styles.liveScoreOvers} numberOfLines={1}>
-                        {liveHeaderSplitA.overs}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-                <View style={styles.livePitchCenterColumn}>
-                  {isLiveMatch ? (
-                    livePitchStatusMessage ? (
-                      <View style={styles.livePitchStatusWrap}>
-                        <Text style={styles.livePitchStatusText} numberOfLines={2}>
-                          {livePitchStatusMessage}
+                {isTeamBBattingFirst ? (
+                  <>
+                    <View style={[styles.liveTeamSide, styles.liveTeamSideLeft]}>
+                      <View style={styles.liveTeamTopRow}>
+                        <TeamFlagImage
+                          flagUri={match.teamB.flagImage}
+                          fallbackCode={match.teamB.code}
+                          style={styles.liveTeamFlag}
+                        />
+                        <Text style={styles.liveTeamShort} numberOfLines={1}>
+                          {match.teamB.short}
                         </Text>
                       </View>
-                    ) : (
-                      <View
-                        style={[styles.pitchAnimationWrap, styles.pitchAnimationWrapLive]}
-                      >
-                        <Image
-                          source={PITCH_IMAGE}
-                          style={[styles.pitchImage, styles.pitchImageLive]}
-                          resizeMode="contain"
-                        />
-                        {showLottieColumn ? (
-                          <View style={styles.pitchLottieCenter} pointerEvents="none">
-                            <View style={styles.pitchLottieInner}>
-                              <LottieView
-                                key={`${latestCommentaryBall?.id ?? "none"}-${lottiePlayKey}`}
-                                source={ANIMATION_BY_TYPE[currentHighlightType]}
-                                autoPlay
-                                loop={false}
-                                style={styles.pitchAnimationLive}
-                                resizeMode="contain"
-                                speed={1}
-                                onAnimationFinish={(isCancelled) => {
-                                  if (isCancelled) return;
-                                  if (hideLottieTimeoutRef.current) {
-                                    clearTimeout(hideLottieTimeoutRef.current);
-                                  }
-                                  hideLottieTimeoutRef.current = setTimeout(() => {
-                                    setShowLottieColumn(false);
-                                    hideLottieTimeoutRef.current = null;
-                                  }, 3000);
-                                }}
-                              />
-                            </View>
-                          </View>
+                      <View style={styles.liveScoreRow}>
+                        <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
+                          {liveHeaderSplitB.core}
+                        </Text>
+                        {liveHeaderSplitB.overs ? (
+                          <Text style={styles.liveScoreOvers} numberOfLines={1}>
+                            {liveHeaderSplitB.overs}
+                          </Text>
                         ) : null}
                       </View>
-                    )
-                  ) : (
-                    <View style={styles.upcomingCenterWrap}>
-                      <Text style={styles.upcomingCenterStatus}>
-                        {isCompletedMatch ? "Completed" : "Not started"}
-                      </Text>
                     </View>
-                  )}
-                </View>
-                <View style={[styles.liveTeamSide, styles.liveTeamSideRight]}>
-                  <View style={[styles.liveTeamTopRow, styles.liveTeamTopRowRight]}>
-                    <TeamFlagImage
-                      flagUri={match.teamB.flagImage}
-                      fallbackCode={match.teamB.code}
-                      style={styles.liveTeamFlag}
-                    />
-                    <Text
-                      style={[styles.liveTeamShort, styles.liveTeamShortRight]}
-                      numberOfLines={1}
-                    >
-                      {match.teamB.short}
-                    </Text>
-                  </View>
-                  <View
-                    style={[styles.liveScoreRow, styles.liveScoreRowRight]}
-                  >
-                    <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
-                      {liveHeaderSplitB.core}
-                    </Text>
-                    {liveHeaderSplitB.overs ? (
-                      <Text style={styles.liveScoreOvers} numberOfLines={1}>
-                        {liveHeaderSplitB.overs}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
+                    <View style={styles.livePitchCenterColumn}>
+                      {isLiveMatch ? (
+                        livePitchStatusMessage ? (
+                          <View style={styles.livePitchStatusWrap}>
+                            <Text style={styles.livePitchStatusText} numberOfLines={2}>
+                              {livePitchStatusMessage}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View
+                            style={[styles.pitchAnimationWrap, styles.pitchAnimationWrapLive]}
+                          >
+                            <Image
+                              source={PITCH_IMAGE}
+                              style={[styles.pitchImage, styles.pitchImageLive]}
+                              resizeMode="contain"
+                            />
+                            {showLottieColumn ? (
+                              <View style={styles.pitchLottieCenter} pointerEvents="none">
+                                <View style={styles.pitchLottieInner}>
+                                  <LottieView
+                                    key={`${latestCommentaryBall?.id ?? "none"}-${lottiePlayKey}`}
+                                    source={ANIMATION_BY_TYPE[currentHighlightType]}
+                                    autoPlay
+                                    loop={false}
+                                    style={styles.pitchAnimationLive}
+                                    resizeMode="contain"
+                                    speed={1}
+                                    onAnimationFinish={(isCancelled) => {
+                                      if (isCancelled) return;
+                                      if (hideLottieTimeoutRef.current) {
+                                        clearTimeout(hideLottieTimeoutRef.current);
+                                      }
+                                      hideLottieTimeoutRef.current = setTimeout(() => {
+                                        setShowLottieColumn(false);
+                                        hideLottieTimeoutRef.current = null;
+                                      }, 3000);
+                                    }}
+                                  />
+                                </View>
+                              </View>
+                            ) : null}
+                          </View>
+                        )
+                      ) : (
+                        <View style={styles.upcomingCenterWrap}>
+                          <Text style={styles.upcomingCenterStatus}>
+                            {isCompletedMatch ? "Completed" : "Not started"}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={[styles.liveTeamSide, styles.liveTeamSideRight]}>
+                      <View style={[styles.liveTeamTopRow, styles.liveTeamTopRowRight]}>
+                        <TeamFlagImage
+                          flagUri={match.teamA.flagImage}
+                          fallbackCode={match.teamA.code}
+                          style={styles.liveTeamFlag}
+                        />
+                        <Text
+                          style={[styles.liveTeamShort, styles.liveTeamShortRight]}
+                          numberOfLines={1}
+                        >
+                          {match.teamA.short}
+                        </Text>
+                      </View>
+                      <View
+                        style={[styles.liveScoreRow, styles.liveScoreRowRight]}
+                      >
+                        <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
+                          {liveHeaderSplitA.core}
+                        </Text>
+                        {liveHeaderSplitA.overs ? (
+                          <Text style={styles.liveScoreOvers} numberOfLines={1}>
+                            {liveHeaderSplitA.overs}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <View style={[styles.liveTeamSide, styles.liveTeamSideLeft]}>
+                      <View style={styles.liveTeamTopRow}>
+                        <TeamFlagImage
+                          flagUri={match.teamA.flagImage}
+                          fallbackCode={match.teamA.code}
+                          style={styles.liveTeamFlag}
+                        />
+                        <Text style={styles.liveTeamShort} numberOfLines={1}>
+                          {match.teamA.short}
+                        </Text>
+                      </View>
+                      <View style={styles.liveScoreRow}>
+                        <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
+                          {liveHeaderSplitA.core}
+                        </Text>
+                        {liveHeaderSplitA.overs ? (
+                          <Text style={styles.liveScoreOvers} numberOfLines={1}>
+                            {liveHeaderSplitA.overs}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <View style={styles.livePitchCenterColumn}>
+                      {isLiveMatch ? (
+                        livePitchStatusMessage ? (
+                          <View style={styles.livePitchStatusWrap}>
+                            <Text style={styles.livePitchStatusText} numberOfLines={2}>
+                              {livePitchStatusMessage}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View
+                            style={[styles.pitchAnimationWrap, styles.pitchAnimationWrapLive]}
+                          >
+                            <Image
+                              source={PITCH_IMAGE}
+                              style={[styles.pitchImage, styles.pitchImageLive]}
+                              resizeMode="contain"
+                            />
+                            {showLottieColumn ? (
+                              <View style={styles.pitchLottieCenter} pointerEvents="none">
+                                <View style={styles.pitchLottieInner}>
+                                  <LottieView
+                                    key={`${latestCommentaryBall?.id ?? "none"}-${lottiePlayKey}`}
+                                    source={ANIMATION_BY_TYPE[currentHighlightType]}
+                                    autoPlay
+                                    loop={false}
+                                    style={styles.pitchAnimationLive}
+                                    resizeMode="contain"
+                                    speed={1}
+                                    onAnimationFinish={(isCancelled) => {
+                                      if (isCancelled) return;
+                                      if (hideLottieTimeoutRef.current) {
+                                        clearTimeout(hideLottieTimeoutRef.current);
+                                      }
+                                      hideLottieTimeoutRef.current = setTimeout(() => {
+                                        setShowLottieColumn(false);
+                                        hideLottieTimeoutRef.current = null;
+                                      }, 3000);
+                                    }}
+                                  />
+                                </View>
+                              </View>
+                            ) : null}
+                          </View>
+                        )
+                      ) : (
+                        <View style={styles.upcomingCenterWrap}>
+                          <Text style={styles.upcomingCenterStatus}>
+                            {isCompletedMatch ? "Completed" : "Not started"}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={[styles.liveTeamSide, styles.liveTeamSideRight]}>
+                      <View style={[styles.liveTeamTopRow, styles.liveTeamTopRowRight]}>
+                        <TeamFlagImage
+                          flagUri={match.teamB.flagImage}
+                          fallbackCode={match.teamB.code}
+                          style={styles.liveTeamFlag}
+                        />
+                        <Text
+                          style={[styles.liveTeamShort, styles.liveTeamShortRight]}
+                          numberOfLines={1}
+                        >
+                          {match.teamB.short}
+                        </Text>
+                      </View>
+                      <View
+                        style={[styles.liveScoreRow, styles.liveScoreRowRight]}
+                      >
+                        <Text style={styles.liveScoreMain}  numberOfLines={isTestMatch ? 2 : 1}>
+                          {liveHeaderSplitB.core}
+                        </Text>
+                        {liveHeaderSplitB.overs ? (
+                          <Text style={styles.liveScoreOvers} numberOfLines={1}>
+                            {liveHeaderSplitB.overs}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </>
+                )}
               </View>
             </View>
           </>

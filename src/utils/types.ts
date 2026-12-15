@@ -72,6 +72,8 @@ export interface CurrentScoreCardData {
   first_batting: "a" | "b";
   a: InningsType;
   b: InningsType;
+  a_superover?: InningsType;
+  b_superover?: InningsType;
   players: PlayerData[];
   result: CurrentScoreCardResult;
   /** Same shape as match detail / web: keyed player entries with nested `player`. */

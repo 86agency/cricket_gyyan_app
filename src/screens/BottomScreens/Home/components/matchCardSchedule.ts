@@ -115,14 +115,22 @@ export function getRightColumnText(
     scoreB = scoreB.split(' / in ')[0].trim();
   }
 
-  // FOR NON-TEST MATCHES: Replace "in" with "-" in score display
+  // FOR NON-TEST MATCHES: Format score as "27/2 (5.0)" - just a space
   if (!item.matchFormat?.toLowerCase().includes('test')) {
-    // Check if score contains " in " and replace with " - "
+    // Format scoreA
     if (scoreA && scoreA.includes(' in ')) {
-      scoreA = scoreA.replace(' in ', ' - ');
+      const parts = scoreA.split(' in ');
+      const scorePart = parts[0].trim();
+      const oversPart = parts[1]?.trim() || '';
+      scoreA = `${scorePart} (${oversPart})`;
     }
+    
+    // Format scoreB
     if (scoreB && scoreB.includes(' in ')) {
-      scoreB = scoreB.replace(' in ', ' - ');
+      const parts = scoreB.split(' in ');
+      const scorePart = parts[0].trim();
+      const oversPart = parts[1]?.trim() || '';
+      scoreB = `${scorePart} (${oversPart})`;
     }
   }
 
@@ -229,84 +237,175 @@ function isMatchLiveOrInPlay(item: LiveMatch): boolean {
  */
 export function getHomeCardNoteFooter(item: LiveMatch): {
   text: string;
-  /** Legacy red banner (unused when `useBlue` is set). */
   useRed?: boolean;
-  /** Upcoming match — blue label on home card. */
   useBlue?: boolean;
 } {
   const resultLine = item.resultMsg?.trim();
+
   if (resultLine) {
     return { text: resultLine };
   }
 
-  const isTest = item.matchFormat?.toLowerCase().includes("test");
+  const isTest = item.matchFormat
+    ?.toLowerCase()
+    .includes("test");
 
-  console.log("tes-------" , item)
-  
-  // Get play data
   const playData = (item as any).play;
-  const dayNumber = playData?.day_number;
-  const playStatus = playData?.play_status?.trim();
+
+  const dayNumber =
+    playData?.day_number;
+
+  const playStatus =
+    item?.playStatus?.trim();
+
+  const leadBy =
+    playData?.live?.score?.msg_lead_by?.trim();
+
+  const trailBy =
+    playData?.live?.score?.msg_trail_by?.trim();
 
 
+  /**
+   * Find current batting team
+   */
+  let battingTeamName = "";
 
-  // FOR TEST MATCHES ONLY
+  const battingTeam =
+    playData?.live?.batting_team;
+
+
+  if (battingTeam === "a") {
+    battingTeamName =
+      item.teamA?.short ||
+      item.teamA?.name ||
+      "";
+  }
+
+  if (battingTeam === "b") {
+    battingTeamName =
+      item.teamB?.short ||
+      item.teamB?.name ||
+      "";
+  }
+
+
+  /**
+   * TEST MATCH
+   */
   if (isTest) {
-    // Priority 1: If play_status exists, show it with Day X
-    if (playStatus) {
-      // Format the status - capitalize first letter
-      const formattedStatus = playStatus.charAt(0).toUpperCase() + playStatus.slice(1);
-      
-      if (dayNumber) {
-        const displayText = `Day ${dayNumber} • ${formattedStatus}`;
-        console.log('✅ TEST match with play_status:', displayText);
-        return { text: displayText };
-      }
-      console.log('✅ TEST match with play_status (no day):', formattedStatus);
-      return { text: formattedStatus };
-    }
 
-    // Priority 2: Fallback to note
-    const n = item.note?.trim();
+    let text = "";
+
+
+    // Day
     if (dayNumber) {
-      const dayLabel = `Day ${dayNumber}`;
-      if (n && !n.toLowerCase().includes(dayLabel.toLowerCase())) {
-        const displayText = `${dayLabel} • ${n}`;
-        console.log('✅ TEST match with note:', displayText);
-        return { text: displayText };
-      }
-      console.log('✅ TEST match with day only:', dayLabel);
-      return { text: n || dayLabel };
-    }
-    if (n) {
-      console.log('✅ TEST match with note only:', n);
-      return { text: n };
+      text += `Day ${dayNumber}`;
     }
 
-    // Priority 3: Fallback to toss line
-    const tossLine = item.tossLine?.trim();
-    if (tossLine) {
-      console.log('✅ TEST match with toss:', tossLine);
-      return { text: tossLine, useBlue: true };
+
+    // Status
+    if (playStatus) {
+
+      const status =
+        playStatus.charAt(0).toUpperCase() +
+        playStatus.slice(1);
+
+      text += text
+        ? `: ${status}`
+        : status;
     }
-  } else {
-    // Original priority for other formats: Toss > Note
-    const tossLine = item.tossLine?.trim();
-    if (tossLine) {
-      return { text: tossLine, useBlue: true };
+
+
+    // Lead
+    if (leadBy) {
+
+      text += ` - ${
+        battingTeamName
+          ? battingTeamName + " "
+          : ""
+      }lead by ${leadBy}`;
     }
-    const n = item.note?.trim();
-    if (n) {
-      return { text: n };
+
+
+    // Trail
+    else if (trailBy) {
+
+      text += ` - ${
+        battingTeamName
+          ? battingTeamName + " "
+          : ""
+      }trail by ${trailBy}`;
+    }
+
+
+    if (text.trim()) {
+      return {
+        text
+      };
+    }
+
+
+    // fallback note
+    const note =
+      item.note?.trim();
+
+    if (note) {
+      return { text: note };
+    }
+
+
+    const tossLine =
+      item.tossLine?.trim();
+
+    if (tossLine) {
+      return {
+        text: tossLine,
+        useBlue: true
+      };
     }
   }
+
+
+  /**
+   * T20 / ODI
+   */
+  const tossLine =
+    item.tossLine?.trim();
+
+  if (tossLine) {
+    return {
+      text: tossLine,
+      useBlue: true
+    };
+  }
+
+
+  const note =
+    item.note?.trim();
+
+  if (note) {
+    return {
+      text: note
+    };
+  }
+
 
   if (isMatchLiveOrInPlay(item)) {
-    const v = item.venue?.trim();
-    if (v) {
-      return { text: v };
+
+    const venue =
+      item.venue?.trim();
+
+    if (venue) {
+      return {
+        text: venue
+      };
     }
-    return { text: "" };
   }
-  return { text: "Upcoming", useBlue: true };
+
+  // Upcoming with no toss/note/live-venue to show: the "Upcoming" badge
+  // at the top of the card already conveys this, so leave the footer
+  // note empty instead of repeating "Upcoming Match" here.
+  return {
+    text: ""
+  };
 }

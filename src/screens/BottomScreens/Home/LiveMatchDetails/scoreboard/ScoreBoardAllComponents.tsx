@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -49,6 +49,8 @@ import {
   scoreCardPowerplayHeader,
   scoreCardWicketHeader,
 } from "./scorecardHeaders";
+
+type InningsTab = "first" | "second" | "superover";
 
 type Props = {
   /** Used to read live scorecard from Redux (socket + REST merge). */
@@ -125,7 +127,6 @@ const bowlingEntryToRow = (r: MatchDetailBowlingEntry): Record<string, string> =
   wickets: String(r.wickets),
   economy: r.economy,
 });
-
 export const ScoreBoardAllComponents = ({
   matchKey,
   scoreboardData,
@@ -136,21 +137,21 @@ export const ScoreBoardAllComponents = ({
   isLoading,
   isError,
 }: Props) => {
-  const [selectedInnings, setSelectedInnings] = useState<"first" | "second">(
+  const [selectedInnings, setSelectedInnings] = useState<InningsTab>(
     "first",
   );
+  const userSelectedRef = useRef(false);
+
+  const handleSelectInnings = useCallback((tab: InningsTab) => {
+    userSelectedRef.current = true;
+    setSelectedInnings(tab);
+  }, []);
 
   const scoreCardFromSocket = useSelector(
     (s: RootState) =>
       matchKey ? s.socketScore.currentScoreCardData[matchKey] : undefined,
   );
 
-  console.log('ScoreBoardAllComponents - matchKey:', scoreCardFromSocket);
-  console.log('ScoreBoardAllComponents:', scoreboardData);
-  
-
-
-      
   /** Prefer Redux socket/live updates; fall back to REST prop from parent. */
   const mergedScoreboardData = scoreCardFromSocket ?? scoreboardData;
 
@@ -158,6 +159,38 @@ export const ScoreBoardAllComponents = ({
     if (!mergedScoreboardData) return null;
     return getChronologicalInnings(mergedScoreboardData);
   }, [mergedScoreboardData]);
+
+  const hasSuperOver = useMemo(() => {
+    if (!mergedScoreboardData) return false;
+    const soA = mergedScoreboardData.a_superover;
+    const soB = mergedScoreboardData.b_superover;
+    if (soA || soB) return true;
+    const order = (match?.play as Record<string, unknown>)?.innings_order as string[] | undefined;
+    if (order?.some((o) => o.includes("superover") || o.includes("super_over") || o.includes("so"))) return true;
+    return false;
+  }, [mergedScoreboardData, match]);
+
+  const superOverFirstBatting = useMemo<"a" | "b" | null>(() => {
+    const order = (match?.play as Record<string, unknown>)?.innings_order as string[] | undefined;
+    if (!order) {
+      if (mergedScoreboardData?.a_superover && !mergedScoreboardData?.b_superover) return "a";
+      if (!mergedScoreboardData?.a_superover && mergedScoreboardData?.b_superover) return "b";
+      if (mergedScoreboardData?.a_superover && mergedScoreboardData?.b_superover) {
+        const aHasBat = mergedScoreboardData.a_superover.batting_order?.length;
+        const bHasBat = mergedScoreboardData.b_superover.batting_order?.length;
+        if (aHasBat && !bHasBat) return "a";
+        if (!aHasBat && bHasBat) return "b";
+      }
+      return null;
+    }
+    const soEntries = order.filter((o) => o.includes("superover") || o.includes("super_over") || o.includes("so"));
+    if (soEntries.length >= 2) {
+      const first = soEntries[0];
+      if (first.startsWith("a")) return "a";
+      if (first.startsWith("b")) return "b";
+    }
+    return null;
+  }, [mergedScoreboardData, match]);
 
   /** Match-detail batting / FOW / DNB aligned to scorecard innings (a/b). */
   const matchDetailByChrono = useMemo(() => {
@@ -330,145 +363,85 @@ export const ScoreBoardAllComponents = ({
     return getPlaceholderMobileBattingRows();
   }, [matchDetailByChrono.secondBattingMobileMd, secondBattingMobile]);
 
-  const bowlingRowsFromOrderFirst = useMemo(() => {
-    if (!scoreboardRaw || typeof scoreboardRaw !== "object" || !chrono) return [];
-    const root = scoreboardRaw as Record<string, unknown>;
-    const inningsBlob =
-      chrono.firstLetter === "a"
-        ? (root.a as Record<string, unknown> | undefined)
-        : (root.b as Record<string, unknown> | undefined);
-    if (!inningsBlob || typeof inningsBlob !== "object") return [];
-    const order = Array.isArray(inningsBlob.bowling_order)
-      ? (inningsBlob.bowling_order as unknown[])
-      : [];
-    if (!order.length) return [];
+  const extractBowlingRowsFromOrder = useCallback(
+    (inningsLetter: string, defaultIndex: string): Record<string, string>[] => {
+      if (!scoreboardRaw || typeof scoreboardRaw !== "object" || !chrono) return [];
+      const root = scoreboardRaw as Record<string, unknown>;
+      const inningsBlob = root[inningsLetter] as Record<string, unknown> | undefined;
+      if (!inningsBlob || typeof inningsBlob !== "object") return [];
+      const order = Array.isArray(inningsBlob.bowling_order)
+        ? (inningsBlob.bowling_order as unknown[])
+        : [];
+      if (!order.length) return [];
 
-    const playersMap = root.players as Record<string, unknown> | undefined;
-    if (!playersMap || typeof playersMap !== "object") return [];
+      const playersMap = root.players as Record<string, unknown> | undefined;
+      if (!playersMap || typeof playersMap !== "object") return [];
 
-    const inningsIndexRaw = String(
-      inningsBlob.innings_index ?? inningsBlob.index ?? `${chrono.firstLetter}_1`,
-    ).trim();
-    const inningsIndexNorm = inningsIndexRaw.toLowerCase();
+      const inningsIndexRaw = String(
+        inningsBlob.innings_index ?? inningsBlob.index ?? defaultIndex,
+      ).trim();
+      const inningsIndexNorm = inningsIndexRaw.toLowerCase();
 
-    return order
-      .map((k) => String(k ?? "").trim())
-      .filter(Boolean)
-      .map((key): MatchDetailBowlingEntry | null => {
-        const p = playersMap[key] as Record<string, unknown> | undefined;
-        if (!p || typeof p !== "object") return null;
-        const player = (p.player ?? {}) as Record<string, unknown>;
-        const scores = p.score as Record<string, unknown> | undefined;
-        if (!scores || typeof scores !== "object") return null;
+      return order
+        .map((k) => String(k ?? "").trim())
+        .filter(Boolean)
+        .map((key): MatchDetailBowlingEntry | null => {
+          const p = playersMap[key] as Record<string, unknown> | undefined;
+          if (!p || typeof p !== "object") return null;
+          const player = (p.player ?? {}) as Record<string, unknown>;
+          const scores = p.score as Record<string, unknown> | undefined;
+          if (!scores || typeof scores !== "object") return null;
 
-        const candidates: Array<{ rank: number; balls: number; row: MatchDetailBowlingEntry }> =
-          [];
-        Object.values(scores).forEach((innRaw) => {
-          const inn = innRaw as Record<string, unknown>;
-          const bowl = (inn?.bowling as Record<string, unknown> | undefined)?.score as
-            | Record<string, unknown>
-            | undefined;
-          if (!bowl || typeof bowl !== "object") return;
-          const bowlIndexNorm = String(
-            bowl.innings_index ?? inn.innings_index ?? inn.inning_index ?? "",
-          )
-            .trim()
-            .toLowerCase();
-          const { overs, balls } = toOversBalls(bowl.overs, bowl.balls);
-          const rank = bowlIndexNorm && bowlIndexNorm === inningsIndexNorm ? 2 : 1;
-          candidates.push({
-            rank,
-            balls,
-            row: {
-              id: key,
-              bowler: String(player.name ?? player.full_name ?? key),
-              overs,
-              maidens: Number(bowl.maiden_overs ?? bowl.maidens ?? bowl.M ?? 0),
-              runs: Number(bowl.runs ?? 0),
-              wickets: Number(bowl.wickets ?? 0),
-              economy: String(
-                bowl.economy ?? bowl.econ ?? bowl.eco ?? bowl.economy_rate ?? "—",
-              ),
-            },
+          const candidates: Array<{ rank: number; balls: number; row: MatchDetailBowlingEntry }> =
+            [];
+          Object.values(scores).forEach((innRaw) => {
+            const inn = innRaw as Record<string, unknown>;
+            const bowl = (inn?.bowling as Record<string, unknown> | undefined)?.score as
+              | Record<string, unknown>
+              | undefined;
+            if (!bowl || typeof bowl !== "object") return;
+            const bowlIndexNorm = String(
+              bowl.innings_index ?? inn.innings_index ?? inn.inning_index ?? "",
+            )
+              .trim()
+              .toLowerCase();
+            const { overs, balls } = toOversBalls(bowl.overs, bowl.balls);
+            const rank = bowlIndexNorm && bowlIndexNorm === inningsIndexNorm ? 2 : 1;
+            candidates.push({
+              rank,
+              balls,
+              row: {
+                id: key,
+                bowler: String(player.name ?? player.full_name ?? key),
+                overs,
+                maidens: Number(bowl.maiden_overs ?? bowl.maidens ?? bowl.M ?? 0),
+                runs: Number(bowl.runs ?? 0),
+                wickets: Number(bowl.wickets ?? 0),
+                economy: String(
+                  bowl.economy ?? bowl.econ ?? bowl.eco ?? bowl.economy_rate ?? "—",
+                ),
+              },
+            });
           });
-        });
-        if (!candidates.length) return null;
-        candidates.sort((a, b) => b.rank - a.rank || b.balls - a.balls);
-        return candidates[0]!.row;
-      })
-      .filter((x): x is MatchDetailBowlingEntry => x != null)
-      .map(bowlingEntryToRow);
-  }, [scoreboardRaw, chrono]);
+          if (!candidates.length) return null;
+          candidates.sort((a, b) => b.rank - a.rank || b.balls - a.balls);
+          return candidates[0]!.row;
+        })
+        .filter((x): x is MatchDetailBowlingEntry => x != null)
+        .map(bowlingEntryToRow);
+    },
+    [scoreboardRaw, chrono],
+  );
 
-  const bowlingRowsFromOrderSecond = useMemo(() => {
-    if (!scoreboardRaw || typeof scoreboardRaw !== "object" || !chrono) return [];
-    const root = scoreboardRaw as Record<string, unknown>;
-    const inningsBlob =
-      chrono.secondLetter === "a"
-        ? (root.a as Record<string, unknown> | undefined)
-        : (root.b as Record<string, unknown> | undefined);
-    if (!inningsBlob || typeof inningsBlob !== "object") return [];
-    const order = Array.isArray(inningsBlob.bowling_order)
-      ? (inningsBlob.bowling_order as unknown[])
-      : [];
-    if (!order.length) return [];
+  const bowlingRowsFromOrderFirst = useMemo(
+    () => extractBowlingRowsFromOrder(chrono?.firstLetter ?? "a", "a_1"),
+    [extractBowlingRowsFromOrder, chrono],
+  );
 
-    const playersMap = root.players as Record<string, unknown> | undefined;
-    if (!playersMap || typeof playersMap !== "object") return [];
-
-    const inningsIndexRaw = String(
-      inningsBlob.innings_index ?? inningsBlob.index ?? `${chrono.secondLetter}_1`,
-    ).trim();
-    const inningsIndexNorm = inningsIndexRaw.toLowerCase();
-
-    return order
-      .map((k) => String(k ?? "").trim())
-      .filter(Boolean)
-      .map((key): MatchDetailBowlingEntry | null => {
-        const p = playersMap[key] as Record<string, unknown> | undefined;
-        if (!p || typeof p !== "object") return null;
-        const player = (p.player ?? {}) as Record<string, unknown>;
-        const scores = p.score as Record<string, unknown> | undefined;
-        if (!scores || typeof scores !== "object") return null;
-
-        const candidates: Array<{ rank: number; balls: number; row: MatchDetailBowlingEntry }> =
-          [];
-        Object.values(scores).forEach((innRaw) => {
-          const inn = innRaw as Record<string, unknown>;
-          const bowl = (inn?.bowling as Record<string, unknown> | undefined)?.score as
-            | Record<string, unknown>
-            | undefined;
-          if (!bowl || typeof bowl !== "object") return;
-          const bowlIndexNorm = String(
-            bowl.innings_index ?? inn.innings_index ?? inn.inning_index ?? "",
-          )
-            .trim()
-            .toLowerCase();
-          const { overs, balls } = toOversBalls(bowl.overs, bowl.balls);
-          const rank = bowlIndexNorm && bowlIndexNorm === inningsIndexNorm ? 2 : 1;
-          candidates.push({
-            rank,
-            balls,
-            row: {
-              id: key,
-              bowler: String(player.name ?? player.full_name ?? key),
-              overs,
-              maidens: Number(bowl.maiden_overs ?? bowl.maidens ?? bowl.M ?? 0),
-              runs: Number(bowl.runs ?? 0),
-              wickets: Number(bowl.wickets ?? 0),
-              economy: String(
-                bowl.economy ?? bowl.econ ?? bowl.eco ?? bowl.economy_rate ?? "—",
-              ),
-            },
-          });
-        });
-        if (!candidates.length) return null;
-        candidates.sort((a, b) => b.rank - a.rank || b.balls - a.balls);
-        return candidates[0]!.row;
-      })
-      .filter((x): x is MatchDetailBowlingEntry => x != null)
-      .map(bowlingEntryToRow);
-  }, [scoreboardRaw, chrono]);
+  const bowlingRowsFromOrderSecond = useMemo(
+    () => extractBowlingRowsFromOrder(chrono?.secondLetter ?? "b", "b_1"),
+    [extractBowlingRowsFromOrder, chrono],
+  );
 
   const firstBowling = useMemo(() => {
     if (bowlingRowsFromOrderFirst.length > 0) return bowlingRowsFromOrderFirst;
@@ -479,8 +452,6 @@ export const ScoreBoardAllComponents = ({
       chrono.firstLetter,
     ).map((r, i) => bowlingRowToCricRow(r, i));
   }, [chrono, scoreboardRaw, bowlingRowsFromOrderFirst]);
-
-
 
   const secondBowling = useMemo(() => {
     if (bowlingRowsFromOrderSecond.length > 0) return bowlingRowsFromOrderSecond;
@@ -561,7 +532,7 @@ export const ScoreBoardAllComponents = ({
     return inningHasScorecardContent(chrono.second);
   }, [chrono, mergedScoreboardData]);
 
-  const currentScorecardInnings = useMemo<"first" | "second">(() => {
+  const currentScorecardInnings = useMemo<InningsTab>(() => {
     if (!chrono || !showSecondInnings || !mergedScoreboardData) return "first";
     const liveInnings = pickInningsForCrr(mergedScoreboardData, ballRows);
     const liveLetter = liveInnings
@@ -575,8 +546,76 @@ export const ScoreBoardAllComponents = ({
   }, [ballRows, chrono, mergedScoreboardData, showSecondInnings]);
 
   useEffect(() => {
+    if (userSelectedRef.current) return;
     setSelectedInnings(currentScorecardInnings);
   }, [matchKey, currentScorecardInnings]);
+
+  const soBattingLetter = superOverFirstBatting;
+  const soBowlingLetter = soBattingLetter === "a" ? "b" : "a";
+
+  const superOverInningsBat = useMemo(() => {
+    if (!hasSuperOver || !soBattingLetter || !mergedScoreboardData) return undefined;
+    return soBattingLetter === "a"
+      ? mergedScoreboardData.a_superover
+      : mergedScoreboardData.b_superover;
+  }, [hasSuperOver, soBattingLetter, mergedScoreboardData]);
+
+  const superOverInningsBowl = useMemo(() => {
+    if (!hasSuperOver || !soBowlingLetter || !mergedScoreboardData) return undefined;
+    return soBowlingLetter === "a"
+      ? mergedScoreboardData.a_superover
+      : mergedScoreboardData.b_superover;
+  }, [hasSuperOver, soBowlingLetter, mergedScoreboardData]);
+
+  const soBattingRows = useMemo(() => {
+    if (!superOverInningsBat) return [];
+    return getBattingRowsForInnings(
+      superOverInningsBat,
+      scoreboardRaw,
+      mergedScoreboardData,
+      soBattingLetter ?? "a",
+    );
+  }, [superOverInningsBat, scoreboardRaw, mergedScoreboardData, soBattingLetter]);
+
+  const soBattingMobile = useMemo(
+    () => soBattingRows.map((r, i) => battingRowToMobileBattingRow(r, i)),
+    [soBattingRows],
+  );
+
+  const soBowling = useMemo(() => {
+    if (!superOverInningsBowl) return [];
+    return getBowlingRowsForInnings(
+      superOverInningsBowl,
+      scoreboardRaw,
+      soBowlingLetter ?? "b",
+    ).map((r, i) => bowlingRowToCricRow(r, i));
+  }, [superOverInningsBowl, scoreboardRaw, soBowlingLetter]);
+
+  const soFow = useMemo(
+    () => fowRowsForTable(getFallOfWicketsRows(superOverInningsBat), players),
+    [superOverInningsBat, players],
+  );
+
+  const soCap = useMemo(
+    () => getInningsCaptainKeeperKeys(superOverInningsBat),
+    [superOverInningsBat],
+  );
+
+  const soBattingTeamLabel = useMemo(() => {
+    if (!soBattingLetter) return "—";
+    const blob = soBattingLetter === "a"
+      ? mergedScoreboardData?.a_superover
+      : mergedScoreboardData?.b_superover;
+    return getTeamLabelForInnings(blob, match);
+  }, [soBattingLetter, mergedScoreboardData, match]);
+
+  const soBowlingTeamLabel = useMemo(() => {
+    if (!soBowlingLetter) return "—";
+    const blob = soBowlingLetter === "a"
+      ? mergedScoreboardData?.a_superover
+      : mergedScoreboardData?.b_superover;
+    return getTeamLabelForInnings(blob, match);
+  }, [soBowlingLetter, mergedScoreboardData, match]);
 
   if (isLoading && !mergedScoreboardData) {
     return (
@@ -630,10 +669,10 @@ export const ScoreBoardAllComponents = ({
         <Text style={styles.result}>{mergedScoreboardData.result.msg}</Text>
       ) : null}
 
-      {showSecondInnings ? (
+      {showSecondInnings || hasSuperOver ? (
         <View style={styles.chipRow}>
           <Pressable
-            onPress={() => setSelectedInnings("first")}
+            onPress={() => handleSelectInnings("first")}
             style={({ pressed }) => [
               styles.inningsChip,
               selectedInnings === "first" && styles.inningsChipSelected,
@@ -651,7 +690,7 @@ export const ScoreBoardAllComponents = ({
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => setSelectedInnings("second")}
+            onPress={() => handleSelectInnings("second")}
             style={({ pressed }) => [
               styles.inningsChip,
               selectedInnings === "second" && styles.inningsChipSelected,
@@ -668,6 +707,28 @@ export const ScoreBoardAllComponents = ({
               {teamSecond} (2nd Inn)
             </Text>
           </Pressable>
+          {hasSuperOver ? (
+            <Pressable
+              onPress={() => handleSelectInnings("superover")}
+              style={({ pressed }) => [
+                styles.inningsChip,
+                styles.superOverChip,
+                selectedInnings === "superover" && styles.inningsChipSelected,
+                pressed && styles.inningsChipPressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.inningsChipTeam,
+                  styles.superOverChipText,
+                  selectedInnings === "superover" && styles.inningsChipTextSelected,
+                ]}
+                numberOfLines={1}
+              >
+                Super Over
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -683,7 +744,8 @@ export const ScoreBoardAllComponents = ({
           <SummaryBand title="Did not bat" arrayContent={firstDidNot} />
           <CustomScoreCard
             headers={scoreCardBowlingHeader}
-            tableData={firstBowling}
+            // tableData={firstBowling}
+            tableData={secondBowling}
             variant="bowling"
           />
           <CustomScoreCard
@@ -720,7 +782,8 @@ export const ScoreBoardAllComponents = ({
           <SummaryBand title="Did not bat" arrayContent={secondDidNot} />
           <CustomScoreCard
             headers={scoreCardBowlingHeader}
-            tableData={secondBowling}
+            // tableData={secondBowling}
+            tableData={firstBowling}
             variant="bowling"
           />
           <CustomScoreCard
@@ -740,6 +803,33 @@ export const ScoreBoardAllComponents = ({
               headers={scoreCardPowerplayHeader}
               tableData={secondPpRows}
               variant="powerplay"
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {hasSuperOver && selectedInnings === "superover" ? (
+        <View style={[styles.block, styles.secondInningsPanel]}>
+          <Text style={styles.superOverSectionLabel}>
+            {soBattingTeamLabel} Batting • {soBowlingTeamLabel} Bowling
+          </Text>
+          <MobileBattingSection
+            tableData={soBattingMobile}
+            captainKey={soCap.captain}
+            keeperKey={soCap.keeper}
+            extrasLine={formatExtrasLine(superOverInningsBat)}
+            totalLine={formatInningsTotalLine(superOverInningsBat)}
+          />
+          <CustomScoreCard
+            headers={scoreCardBowlingHeader}
+            tableData={soBowling}
+            variant="bowling"
+          />
+          {soFow.length > 0 ? (
+            <CustomScoreCard
+              headers={scoreCardWicketHeader}
+              tableData={soFow}
+              variant="fow"
             />
           ) : null}
         </View>
@@ -795,6 +885,21 @@ const styles = StyleSheet.create({
   },
   inningsChipTextSelected: {
     color: Colors.white,
+  },
+  superOverChip: {
+    borderColor: "#f59e0b",
+    borderWidth: 1.5,
+  },
+  superOverChipText: {
+    color: "#d97706",
+  },
+  superOverSectionLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#64748b",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
   result: {
     marginHorizontal: 16,

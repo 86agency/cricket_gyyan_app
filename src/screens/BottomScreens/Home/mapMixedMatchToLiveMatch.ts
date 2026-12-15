@@ -456,6 +456,11 @@ export function mapMixedMatchToLiveMatch(
       ? String(match.status)
       : undefined;
 
+      const playStatus =
+  match?.play_status != null && match?.play_status !== ""
+    ? String(match.play_status)
+    : undefined;
+
   const noteRaw = match?.note;
   const note =
     noteRaw != null && String(noteRaw).trim() !== ""
@@ -578,6 +583,7 @@ export function mapMixedMatchToLiveMatch(
 
   // Extract play data with additional computed properties
   const enrichedPlayData = extractPlayData(playData);
+  
 
   return {
     id: normalizedId,
@@ -589,6 +595,7 @@ export function mapMixedMatchToLiveMatch(
     groupDateLabel: formatGroupDateLabel(match),
     groupDateSortMs: getMatchSortMs(match),
     apiStatus,
+    playStatus,
     scheduleDateLabel: formatShortScheduleDate(match) || undefined,
     note,
     ...(tossLine ? { tossLine } : {}),

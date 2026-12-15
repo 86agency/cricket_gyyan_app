@@ -47,11 +47,15 @@ const HomeScreen = () => {
     useNavigation<NativeStackNavigationProp<NewsDetailParams>>();
   const lastMixedMatchesRefetchAt = useRef(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  const { data: allMatchData, refetch } =
-    useGetMixedMatchesQuery(undefined, {
-      /** Stale-while-revalidate when Home remounts (e.g. after lazy tab first open). */
-      refetchOnMountOrArgChange: 60,
-    });
+const { 
+  data: allMatchData,
+  refetch 
+} = useGetMixedMatchesQuery(undefined, {
+  pollingInterval: 15000,
+  refetchOnMountOrArgChange: true,
+  refetchOnReconnect: true,
+  refetchOnFocus: true,
+});
 
     console.log("allMatchData", allMatchData);
 

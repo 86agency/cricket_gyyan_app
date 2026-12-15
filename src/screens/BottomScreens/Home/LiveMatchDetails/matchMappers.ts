@@ -58,6 +58,8 @@ export function toCurrentScoreCardData(
     first_batting: fb,
     a: (r.a as InningsType) ?? {},
     b: (r.b as InningsType) ?? {},
+    a_superover: (r.a_superover as InningsType) ?? undefined,
+    b_superover: (r.b_superover as InningsType) ?? undefined,
     players: Array.isArray(r.players) ? (r.players as any) : [],
     result: resultBlock,
     ...(otherInfo ? { otherInfo } : {}),
